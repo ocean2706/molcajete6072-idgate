@@ -7,6 +7,14 @@ from pydantic import BaseModel
 
 app = FastAPI(title="Molcajete IdGate")
 OTAP_STORE: dict[str, dict] = {}
+VAULT_STORE: dict[str, dict] = {}
+
+
+class VaultSecret(BaseModel):
+    target_host: str
+    username: str
+    secret: str
+    company_id: int | None = None
 
 
 class OtapIssueRequest(BaseModel):
@@ -55,3 +63,17 @@ def verify_otap(req: OtapVerifyRequest):
 def check_policy(req: PolicyCheckRequest):
     allowed = req.role in ("admin", "company_admin", "user")
     return {"allowed": allowed, "company_id": req.company_id, "datacenter_id": req.datacenter_id}
+
+
+@app.post("/api/v1/vault/secrets")
+def store_secret(req: VaultSecret):
+    VAULT_STORE[req.target_host] = {"username": req.username, "secret": req.secret, "company_id": req.company_id}
+    return {"stored": req.target_host}
+
+
+@app.get("/api/v1/vault/secrets/{target_host}")
+def get_secret(target_host: str):
+    entry = VAULT_STORE.get(target_host)
+    if not entry:
+        raise HTTPException(status_code=404, detail="Secret not found")
+    return entry
